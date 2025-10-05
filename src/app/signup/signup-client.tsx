@@ -26,6 +26,7 @@ import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
   signInWithPopup,
+  updateProfile,
 } from 'firebase/auth';
 import { useAuth, useFirestore, useUser } from '@/firebase';
 import { useRouter } from 'next/navigation';
@@ -35,6 +36,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 const formSchema = z.object({
+  name: z.string().min(2, "Name is required."),
   email: z.string().email('Invalid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
   role: z.enum(['admin', 'tenant'], {
@@ -69,6 +71,7 @@ export function SignupClient() {
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
+      name: '',
       email: '',
       password: '',
       role: 'tenant',
@@ -85,15 +88,15 @@ export function SignupClient() {
         values.password
       );
       const user = userCredential.user;
+      await updateProfile(user, { displayName: values.name });
       await setDoc(doc(firestore, 'users', user.uid), { role: values.role });
-      router.push('/dashboard');
+      // The useEffect will handle the redirect
     } catch (error: any) {
       toast({
         variant: 'destructive',
         title: 'Sign Up Failed',
         description: error.message,
       });
-    } finally {
       setIsLoading(false);
     }
   }
@@ -102,19 +105,19 @@ export function SignupClient() {
     if (!auth || !firestore) return;
     setGoogleLoading(true);
     const provider = new GoogleAuthProvider();
+    const selectedRole = form.getValues('role');
     try {
       const result = await signInWithPopup(auth, provider);
-      // For Google sign-in, we'll default new users to the 'tenant' role.
-      // You might want a more sophisticated role assignment logic here.
-      await setDoc(doc(firestore, 'users', result.user.uid), { role: 'tenant' }, { merge: true });
-
+      await setDoc(doc(firestore, 'users', result.user.uid), { role: selectedRole }, { merge: true });
+      // The useEffect will handle the redirect
     } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Google Sign-In Failed',
-        description: error.message,
-      });
-    } finally {
+      if (error.code !== 'auth/popup-closed-by-user') {
+        toast({
+          variant: 'destructive',
+          title: 'Google Sign-Up Failed',
+          description: error.message,
+        });
+      }
       setGoogleLoading(false);
     }
   }
@@ -144,39 +147,8 @@ export function SignupClient() {
         <CardContent>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Email</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="email"
-                        placeholder="m@example.com"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="password"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Password</FormLabel>
-                    <FormControl>
-                      <Input type="password" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
+              
+            <FormField
                 control={form.control}
                 name="role"
                 render={({ field }) => (
@@ -209,7 +181,53 @@ export function SignupClient() {
                 )}
               />
 
-              <Button type="submit" className="w-full" disabled={isLoading}>
+              <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Full Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="John Doe" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="email"
+                        placeholder="m@example.com"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Password</FormLabel>
+                    <FormControl>
+                      <Input type="password" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <Button type="submit" className="w-full" disabled={isLoading || isGoogleLoading}>
                 {isLoading && (
                   <Loader className="mr-2 h-4 w-4 animate-spin" />
                 )}
@@ -232,7 +250,7 @@ export function SignupClient() {
             variant="outline"
             className="w-full"
             onClick={handleGoogleSignIn}
-            disabled={isGoogleLoading}
+            disabled={isGoogleLoading || isLoading}
           >
             {isGoogleLoading ? (
               <Loader className="mr-2 h-4 w-4 animate-spin" />
@@ -244,7 +262,7 @@ export function SignupClient() {
 
           <div className="mt-4 text-center text-sm">
             Already have an account?{' '}
-            <Link href="/login" className="underline">
+            <Link href="/login/tenant" className="underline">
               Sign in
             </Link>
           </div>

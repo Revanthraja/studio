@@ -12,20 +12,20 @@ export default function MaintenancePage() {
       <Tabs defaultValue="all">
         <TabsList>
           <TabsTrigger value="all">All</TabsTrigger>
-          <TabsTrigger value="new">New</TabsTrigger>
-          <TabsTrigger value="in_progress">In Progress</TabsTrigger>
-          <TabsTrigger value="completed">Completed</TabsTrigger>
+          <TabsTrigger value="New">New</TabsTrigger>
+          <TabsTrigger value="In Progress">In Progress</TabsTrigger>
+          <TabsTrigger value="Completed">Completed</TabsTrigger>
         </TabsList>
         <TabsContent value="all">
           <MaintenanceRequestTable filter="all" />
         </TabsContent>
-        <TabsContent value="new">
+        <TabsContent value="New">
           <MaintenanceRequestTable filter="New" />
         </TabsContent>
-        <TabsContent value="in_progress">
+        <TabsContent value="In Progress">
           <MaintenanceRequestTable filter="In Progress" />
         </TabsContent>
-        <TabsContent value="completed">
+        <TabsContent value="Completed">
           <MaintenanceRequestTable filter="Completed" />
         </TabsContent>
       </Tabs>

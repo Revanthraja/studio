@@ -32,7 +32,7 @@ import { useAuth, useFirestore, useUser } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 
 const formSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -60,37 +60,41 @@ export function LoginClient({ role }: LoginClientProps) {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const { toast } = useToast();
+  const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
-    if (!isUserLoading && user) {
-      // Don't redirect immediately. Check the role first.
-      checkRoleAndRedirect(user);
-    }
-  }, [user, isUserLoading, router]);
-
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      email: '',
-      password: '',
-    },
-  });
+    setIsClient(true);
+  }, []);
 
   const checkRoleAndRedirect = async (user: User) => {
     if (!firestore || !auth) return;
     try {
-      const userDoc = await getDoc(doc(firestore, 'users', user.uid));
-      if (userDoc.exists() && userDoc.data().role === role) {
+      const userDocRef = doc(firestore, 'users', user.uid);
+      const userDoc = await getDoc(userDocRef);
+      let userRole: string | undefined;
+
+      if (userDoc.exists()) {
+        userRole = userDoc.data().role;
+      } else {
+        // For Google Sign-In on login page, if doc doesn't exist, create it.
+        // This handles users who signed up with Google but their doc creation failed,
+        // or are logging in for the first time.
+        userRole = role; // Assign the role of the portal they're on.
+        await setDoc(userDocRef, { role: userRole }, { merge: true });
+      }
+
+      if (userRole === role) {
         router.push('/dashboard');
       } else {
         await auth.signOut();
         toast({
           variant: 'destructive',
           title: 'Access Denied',
-          description: `You do not have the required '${role}' permissions.`,
+          description: `This portal is for ${role}s only. You are logged in as a ${userRole}.`,
         });
       }
     } catch (error) {
+        console.error("Role check failed:", error);
         await auth.signOut();
         toast({
             variant: 'destructive',
@@ -100,12 +104,27 @@ export function LoginClient({ role }: LoginClientProps) {
     }
   }
 
+  useEffect(() => {
+    if (isClient && !isUserLoading && user) {
+      checkRoleAndRedirect(user);
+    }
+  }, [user, isUserLoading, isClient, router]);
+
+
+  const form = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      email: '',
+      password: '',
+    },
+  });
+
   async function onSubmit(values: z.infer<typeof formSchema>) {
     if (!auth) return;
     setIsLoading(true);
     try {
       const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
-      await checkRoleAndRedirect(userCredential.user);
+      // Let the useEffect handle the redirect
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -115,9 +134,9 @@ export function LoginClient({ role }: LoginClientProps) {
             ? 'Invalid email or password.'
             : error.message,
       });
-    } finally {
-      setIsLoading(false);
-    }
+       setIsLoading(false);
+    } 
+    // Do not set loading to false here, as the useEffect will trigger a redirect
   }
 
   async function handleGoogleSignIn() {
@@ -126,9 +145,8 @@ export function LoginClient({ role }: LoginClientProps) {
     const provider = new GoogleAuthProvider();
     try {
       const result = await signInWithPopup(auth, provider);
-      await checkRoleAndRedirect(result.user);
+      // Let the useEffect handle the redirect
     } catch (error: any) {
-      // Don't show toast for user closing popup
       if (error.code !== 'auth/popup-closed-by-user') {
           toast({
               variant: 'destructive',
@@ -136,12 +154,12 @@ export function LoginClient({ role }: LoginClientProps) {
               description: error.message,
           });
       }
-    } finally {
-      setGoogleLoading(false);
+       setGoogleLoading(false);
     }
+    // Do not set loading to false here
   }
 
-  if (isUserLoading || user) {
+  if (!isClient || isUserLoading || user) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <Loader className="h-10 w-10 animate-spin text-primary" />
@@ -238,9 +256,9 @@ export function LoginClient({ role }: LoginClientProps) {
           </Button>
 
           <div className="mt-4 text-center text-sm">
-            Don&apos;t have an account?{' '}
-            <Link href="/signup" className="underline">
-              Sign up
+            {role === 'admin' ? "Not an admin? " : "Not a tenant? "}
+            <Link href={role === 'admin' ? '/login/tenant' : '/login/admin'} className="underline">
+              {role === 'admin' ? 'Tenant Login' : 'Admin Login'}
             </Link>
           </div>
         </CardContent>
