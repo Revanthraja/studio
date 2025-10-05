@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useForm } from "react-hook-form";
@@ -40,9 +41,9 @@ This Lease Agreement (the "Agreement") is made and entered into on [Date] by and
 
 1. PROPERTY. Landlord leases to Tenant the premises at {{propertyAddress}} (the "Property").
 2. TERM. The term of this lease is from {{leaseStartDate}} to {{leaseEndDate}}.
-3. RENT. Tenant shall pay Landlord monthly rent of ${{rentAmount}}, due on the 1st of each month.
-4. SECURITY DEPOSIT. Tenant shall pay a security deposit of ${{securityDepositAmount}}.
-5. LATE FEE. A late fee of ${{lateFeeAmount}} will be charged for rent paid after the 5th of the month.
+3. RENT. Tenant shall pay Landlord monthly rent of $\{{rentAmount}}, due on the 1st of each month.
+4. SECURITY DEPOSIT. Tenant shall pay a security deposit of $\{{securityDepositAmount}}.
+5. LATE FEE. A late fee of $\{{lateFeeAmount}} will be charged for rent paid after the 5th of the month.
 6. GOVERNING LAW. This Agreement shall be governed by the laws and regulations of {{localRegulations}}.
 
 ... (Add other standard clauses as needed) ...
@@ -115,7 +116,7 @@ export function LeaseGeneratorClient() {
                   <Textarea placeholder="Enter your lease template here..." {...field} rows={10}/>
                 </FormControl>
                 <FormDescription>
-                  Use placeholders like {{`{{tenantName}}`}} for dynamic values.
+                  Use placeholders like {`{{tenantName}}`} for dynamic values.
                 </FormDescription>
                 <FormMessage />
               </FormItem>
@@ -145,9 +146,9 @@ export function LeaseGeneratorClient() {
       <div className="space-y-4">
         <h3 className="text-lg font-semibold">Generated Lease Agreement</h3>
         <Card className="h-full min-h-[500px]">
-          <CardContent className="p-0">
+          <CardContent className="p-0 relative h-full">
           {generatedLease && (
-            <div className="absolute top-4 right-4">
+            <div className="absolute top-4 right-4 z-10">
                 <Button variant="ghost" size="icon" onClick={handleCopy}>
                     {copied ? <Check className="h-4 w-4 text-green-500" /> : <Clipboard className="h-4 w-4" />}
                 </Button>
@@ -158,7 +159,7 @@ export function LeaseGeneratorClient() {
                     <Loader className="h-8 w-8 animate-spin text-primary" />
                 </div>
             ) : (
-                <pre className="p-6 whitespace-pre-wrap text-sm font-code overflow-auto h-full">
+                <pre className="p-6 whitespace-pre-wrap text-sm font-code overflow-auto h-full block">
                     {generatedLease || "The generated lease agreement will appear here."}
                 </pre>
             )}

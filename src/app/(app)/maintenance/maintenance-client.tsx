@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -120,6 +121,7 @@ export function MaintenanceRequestTable({ filter }: MaintenanceRequestTableProps
                     <AlertDialogContent>
                         <AlertDialogHeader>
                         <AlertDialogTitle>Maintenance Request Details</AlertDialogTitle>
+                        </AlertDialogHeader>
                         <AlertDialogDescription>
                             <div className="space-y-2 text-left text-sm text-foreground">
                                 <p><strong>Tenant:</strong> {request.tenantName}</p>
@@ -130,7 +132,6 @@ export function MaintenanceRequestTable({ filter }: MaintenanceRequestTableProps
                                 <p><strong>Details:</strong> {request.details}</p>
                             </div>
                         </AlertDialogDescription>
-                        </AlertDialogHeader>
                         <AlertDialogFooter>
                         <AlertDialogCancel>Close</AlertDialogCancel>
                         </AlertDialogFooter>
