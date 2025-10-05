@@ -25,11 +25,12 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useAuth, useUser } from '@/firebase';
+import { useAuth, useDoc, useFirestore, useUser } from '@/firebase';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 import { signOut } from 'firebase/auth';
+import { doc } from 'firebase/firestore';
 
 export default function AppLayout({
   children,
@@ -38,7 +39,11 @@ export default function AppLayout({
 }>) {
   const { user, isUserLoading, userError } = useUser();
   const auth = useAuth();
+  const firestore = useFirestore();
   const router = useRouter();
+
+  const userProfileRef = user ? doc(firestore, 'users', user.uid) : null;
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc<{ role: 'admin' | 'tenant' }>(userProfileRef);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -46,7 +51,7 @@ export default function AppLayout({
     }
   }, [user, isUserLoading, router]);
 
-  const navItems = [
+  const adminNavItems = [
     { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
     { href: '/buildings', icon: Building2, label: 'Buildings' },
     { href: '/tenants', icon: Users, label: 'Tenants' },
@@ -56,6 +61,14 @@ export default function AppLayout({
     { href: '/lease-generator', icon: FileText, label: 'Lease Generator' },
   ];
 
+  const tenantNavItems = [
+    { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+    { href: '/payments', icon: CreditCard, label: 'Payments' },
+    { href: '/maintenance', icon: Wrench, label: 'Maintenance' },
+  ];
+
+  const navItems = userProfile?.role === 'admin' ? adminNavItems : tenantNavItems;
+
   const handleLogout = async () => {
     if (auth) {
       await signOut(auth);
@@ -63,16 +76,18 @@ export default function AppLayout({
     }
   };
   
-  if (isUserLoading || !user) {
+  if (isUserLoading || isProfileLoading || !user) {
     return (
-        <div className="flex items-center justify-center h-screen">
-            <Skeleton className="h-12 w-12 rounded-full" />
-            <div className="space-y-2">
-                <Skeleton className="h-4 w-[250px]" />
-                <Skeleton className="h-4 w-[200px]" />
-            </div>
+      <div className="flex h-screen items-center justify-center">
+        <div className="flex items-center space-x-4">
+          <Skeleton className="h-12 w-12 rounded-full" />
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-[250px]" />
+            <Skeleton className="h-4 w-[200px]" />
+          </div>
         </div>
-    )
+      </div>
+    );
   }
 
   return (
@@ -113,7 +128,7 @@ export default function AppLayout({
             </Avatar>
             <div className="flex flex-col truncate">
               <span className="text-sm font-semibold truncate">
-                {user.displayName || 'Admin User'}
+                {user.displayName || (userProfile?.role === 'admin' ? 'Admin User' : 'Tenant User')}
               </span>
               <span className="text-xs text-sidebar-foreground/70 truncate">
                 {user.email}

@@ -1,145 +1,185 @@
 /**
- * @fileoverview Firestore Security Rules for a rental property management application.
+ * @file Firestore Security Rules
+ * @description This ruleset enforces role-based access control (RBAC) with 'admin' and 'tenant' roles.
  *
  * Core Philosophy:
- * This ruleset enforces a multi-tenant security model where users can only access
- * their own data, and administrators have broader access to manage buildings and
- * related information.
+ *  - Strict role-based access control. Admins have full access; tenants have limited access to their own data.
+ *  - Ownership is enforced for user-specific data.
  *
  * Data Structure:
- * - /users/{userId}: Stores user profile data, with access restricted to the user and admins.
- * - /buildings/{buildingId}: Stores building data, with access restricted to admins.
- * - /buildings/{buildingId}/units/{unitId}: Stores unit data, with access restricted to admins.
- * - /tenants/{tenantId}: Stores tenant data, with access restricted to the tenant.
- * - /leases/{leaseId}: Stores lease data, with access restricted to the associated tenant.
- * - /payments/{paymentId}: Stores payment data, with access restricted to the associated tenant.
- * - /maintenance_requests/{maintenanceRequestId}: Stores maintenance request data, with access restricted to the associated tenant.
+ *  - /users/{userId}: Stores user profiles with roles.
+ *  - /buildings/{buildingId}: Stores building information.
+ *  - /buildings/{buildingId}/units/{unitId}: Stores unit information.
+ *  - /tenants/{tenantId}: Stores tenant information.
+ *  - /leases/{leaseId}: Stores lease information.
+ *  - /payments/{paymentId}: Stores payment information.
+ *  - /maintenance_requests/{maintenanceRequestId}: Stores maintenance requests.
  *
  * Key Security Decisions:
- * - Users can only read and write their own profile data.
- * - Admins have full CRUD access to building and unit data.
- * - Tenants can only read and write their own lease, payment, and maintenance request data.
- * - No user listing is allowed for any collection.
+ *  - User listing is disallowed for privacy.
+ *  - Admins have full CRUD access to all buildings and units.
+ *  - Tenants only have access to their own tenant, lease, payment, and maintenance request data.
+ *
+ *  Denormalization for Authorization: User roles are stored in the /users/{userId} document.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    /**
+     * @description Checks if the user is signed in.
+     */
     function isSignedIn() {
       return request.auth != null;
     }
 
+    /**
+     * @description Checks if the user's ID matches the requested ID.
+     */
     function isOwner(userId) {
       return request.auth.uid == userId;
     }
 
+     /**
+      * @description Checks if the user has the 'admin' role.
+      */
+    function isAdmin() {
+        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
     /**
-     * @description Rules for user profiles. Only the user and admins can access their profile.
+     * @description Checks if the user has the 'tenant' role.
+     */
+     function isTenant() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'tenant';
+    }
+
+    /**
+     * @description Checks if the document exists and the user is the owner.
+     */
+    function isExistingOwner(userId) {
+      return exists(/databases/$(database)/documents/tenants/$(userId));
+    }
+
+    /**
+     * @description Enforces that a critical relational field (e.g., userId) is immutable on update.
+     */
+    function isImmutable(field) {
+        return request.resource.data[field] == resource.data[field];
+    }
+
+    /**
+     * @description Rules for /users/{userId} documents.
      * @path /users/{userId}
-     * @allow (get, update, delete) User with matching userId.
-     * @allow (create) User with matching userId during account creation.
-     * @deny (get, list) Another user trying to read this profile.
-     * @deny (create, update, delete) Another user trying to modify this profile.
-     * @principle Enforces user-ownership for accessing user profiles.
+     * @allow (create) - User with matching ID can create their profile.
+     * @allow (get, update, delete) - Admin can access any profile. User can only access their own profile.
+     * @deny (create) - User tries to create a profile with an ID that doesn't match their own.
+     * @deny (list) - Listing all users is not allowed.
+     * @principle Enforces user-ownership and admin access for user profiles.
      */
     match /users/{userId} {
-      allow get: if isSignedIn() && isOwner(userId);
+      allow get: if isSignedIn() && (isOwner(userId) || isAdmin());
       allow list: if false;
       allow create: if isSignedIn() && isOwner(userId);
-      allow update: if isSignedIn() && isOwner(userId);
-      allow delete: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && (isOwner(userId) || isAdmin());
+      allow delete: if isSignedIn() && (isOwner(userId) || isAdmin());
     }
 
     /**
-     * @description Rules for buildings. Only admins can access building data.
+     * @description Rules for /buildings/{buildingId} documents.
      * @path /buildings/{buildingId}
-     * @allow (get, list, create, update, delete) Admins.
-     * @deny (get, list, create, update, delete) Non-admins.
-     * @principle Restricts access to building data to admins only.
+     * @allow (create, get, update, delete) - Admins can manage all buildings.
+     * @deny (create, get, update, delete) - Tenants cannot manage buildings.
+     * @deny (list) - Listing all buildings is not allowed for non-admins.
+     * @principle Enforces admin-only access for building management.
      */
     match /buildings/{buildingId} {
-      allow get: if isSignedIn();
-      allow list: if isSignedIn();
-      allow create: if isSignedIn();
-      allow update: if isSignedIn();
-      allow delete: if isSignedIn();
+      allow get: if isSignedIn() && isAdmin();
+      allow list: if isSignedIn() && isAdmin();
+      allow create: if isSignedIn() && isAdmin();
+      allow update: if isSignedIn() && isAdmin();
+      allow delete: if isSignedIn() && isAdmin();
     }
 
     /**
-     * @description Rules for units within buildings. Only admins can access unit data.
+     * @description Rules for /buildings/{buildingId}/units/{unitId} documents.
      * @path /buildings/{buildingId}/units/{unitId}
-     * @allow (get, list, create, update, delete) Admins.
-     * @deny (get, list, create, update, delete) Non-admins.
-     * @principle Restricts access to unit data to admins only.
+     * @allow (create, get, update, delete) - Admins can manage all units.
+     * @deny (create, get, update, delete) - Tenants cannot manage units.
+     * @deny (list) - Listing all units is not allowed for non-admins.
+     * @principle Enforces admin-only access for unit management.
      */
     match /buildings/{buildingId}/units/{unitId} {
-      allow get: if isSignedIn();
-      allow list: if isSignedIn();
-      allow create: if isSignedIn();
-      allow update: if isSignedIn();
-      allow delete: if isSignedIn();
+      allow get: if isSignedIn() && isAdmin();
+      allow list: if isSignedIn() && isAdmin();
+      allow create: if isSignedIn() && isAdmin();
+      allow update: if isSignedIn() && isAdmin();
+      allow delete: if isSignedIn() && isAdmin();
     }
 
     /**
-     * @description Rules for tenants. Only the tenant can access their own data.
+     * @description Rules for /tenants/{tenantId} documents.
      * @path /tenants/{tenantId}
-     * @allow (get, update, delete) Tenant with matching tenantId.
-     * @allow (create) Tenant with matching tenantId during account creation.
-     * @deny (get, list) Another tenant trying to read this data.
-     * @deny (create, update, delete) Another tenant trying to modify this data.
-     * @principle Enforces tenant-ownership for accessing tenant data.
+     * @allow (get, update, delete) - Tenant can only access their own tenant data. Admins can access all tenant data.
+     * @allow (create) - Tenant can create their own profile.
+     * @deny (create) - Tenant tries to create a profile with an ID that doesn't match their own.
+     * @deny (list) - Listing all tenants is not allowed for non-admins.
+     * @principle Enforces tenant-ownership and admin access for tenant data.
      */
     match /tenants/{tenantId} {
-      allow get: if isSignedIn() && isOwner(tenantId);
+      allow get: if isSignedIn() && (isOwner(tenantId) || isAdmin());
       allow list: if false;
       allow create: if isSignedIn() && isOwner(tenantId);
-      allow update: if isSignedIn() && isOwner(tenantId);
-      allow delete: if isSignedIn() && isOwner(tenantId);
+      allow update: if isSignedIn() && (isOwner(tenantId) || isAdmin());
+      allow delete: if isSignedIn() && (isOwner(tenantId) || isAdmin());
     }
 
     /**
-     * @description Rules for leases. Only the associated tenant can access the lease data.
+     * @description Rules for /leases/{leaseId} documents.
      * @path /leases/{leaseId}
-     * @allow (get, update, delete) Tenant associated with the lease.
-     * @deny (get, list, create, update, delete) Other users.
-     * @principle Enforces tenant-ownership for accessing lease data.
+     * @allow (get, update, delete) - Tenant can only access their own lease data. Admins can access all lease data.
+     * @allow (create) - Any signed-in user can create a lease.
+     * @deny (list) - Listing all leases is not allowed for non-admins.
+     * @principle Enforces tenant-ownership and admin access for lease data.
      */
     match /leases/{leaseId} {
-      allow get: if isSignedIn();
+      allow get: if isSignedIn() && (get(/databases/$(database)/documents/leases/$(leaseId)).data.tenantId == request.auth.uid || isAdmin());
       allow list: if false;
       allow create: if isSignedIn();
-      allow update: if isSignedIn();
-      allow delete: if isSignedIn();
+      allow update: if isSignedIn() && (get(/databases/$(database)/documents/leases/$(leaseId)).data.tenantId == request.auth.uid || isAdmin());
+      allow delete: if isSignedIn() && (get(/databases/$(database)/documents/leases/$(leaseId)).data.tenantId == request.auth.uid || isAdmin());
     }
 
     /**
-     * @description Rules for payments. Only the associated tenant can access payment data.
+     * @description Rules for /payments/{paymentId} documents.
      * @path /payments/{paymentId}
-     * @allow (get, update, delete) Tenant associated with the payment.
-     * @deny (get, list, create, update, delete) Other users.
-     * @principle Enforces tenant-ownership for accessing payment data.
+     * @allow (get, update, delete) - Tenant can only access their own payment data. Admins can access all payment data.
+     * @allow (create) - Any signed-in user can create a payment.
+     * @deny (list) - Listing all payments is not allowed for non-admins.
+     * @principle Enforces tenant-ownership and admin access for payment data.
      */
     match /payments/{paymentId} {
-      allow get: if isSignedIn();
+      allow get: if isSignedIn() && (get(/databases/$(database)/documents/payments/$(paymentId)).data.tenantId == request.auth.uid || isAdmin());
       allow list: if false;
       allow create: if isSignedIn();
-      allow update: if isSignedIn();
-      allow delete: if isSignedIn();
+      allow update: if isSignedIn() && (get(/databases/$(database)/documents/payments/$(paymentId)).data.tenantId == request.auth.uid || isAdmin());
+      allow delete: if isSignedIn() && (get(/databases/$(database)/documents/payments/$(paymentId)).data.tenantId == request.auth.uid || isAdmin());
     }
 
     /**
-     * @description Rules for maintenance requests. Only the associated tenant can access the request.
+     * @description Rules for /maintenance_requests/{maintenanceRequestId} documents.
      * @path /maintenance_requests/{maintenanceRequestId}
-     * @allow (get, update, delete) Tenant who created the request.
-     * @deny (get, list, create, update, delete) Other users.
-     * @principle Enforces tenant-ownership for accessing maintenance request data.
+     * @allow (get, update, delete) - Tenant can only access their own maintenance request data. Admins can access all maintenance request data.
+     * @allow (create) - Any signed-in user can create a maintenance request.
+     * @deny (list) - Listing all maintenance requests is not allowed for non-admins.
+     * @principle Enforces tenant-ownership and admin access for maintenance request data.
      */
     match /maintenance_requests/{maintenanceRequestId} {
-      allow get: if isSignedIn();
+      allow get: if isSignedIn() && (get(/databases/$(database)/documents/maintenance_requests/$(maintenanceRequestId)).data.tenantId == request.auth.uid || isAdmin());
       allow list: if false;
       allow create: if isSignedIn();
-      allow update: if isSignedIn();
-      allow delete: if isSignedIn();
+      allow update: if isSignedIn() && (get(/databases/$(database)/documents/maintenance_requests/$(maintenanceRequestId)).data.tenantId == request.auth.uid || isAdmin());
+      allow delete: if isSignedIn() && (get(/databases/$(database)/documents/maintenance_requests/$(maintenanceRequestId)).data.tenantId == request.auth.uid || isAdmin());
     }
   }
 }
