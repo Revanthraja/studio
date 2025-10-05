@@ -26,11 +26,13 @@ import {
   GoogleAuthProvider,
   signInWithEmailAndPassword,
   signInWithPopup,
+  User,
 } from 'firebase/auth';
-import { useAuth, useUser } from '@/firebase';
+import { useAuth, useFirestore, useUser } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
+import { doc, getDoc } from 'firebase/firestore';
 
 const formSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -45,11 +47,16 @@ const GoogleIcon = (props: React.SVGProps<SVGSVGElement>) => (
       <path fill="#1976D2" d="M43.611,20.083H42V20H24v8h11.303c-0.792,2.237-2.231,4.166-4.087,5.574l6.19,5.238C42.022,35.244,44,30.034,44,24C44,22.659,43.862,21.35,43.611,20.083z"/>
     </svg>
   );
+  
+interface LoginClientProps {
+  role: 'admin' | 'tenant';
+}
 
-export function LoginClient() {
+export function LoginClient({ role }: LoginClientProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setGoogleLoading] = useState(false);
   const auth = useAuth();
+  const firestore = useFirestore();
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const { toast } = useToast();
@@ -68,12 +75,27 @@ export function LoginClient() {
     },
   });
 
+  const checkRoleAndRedirect = async (user: User) => {
+    if (!firestore) return;
+    const userDoc = await getDoc(doc(firestore, 'users', user.uid));
+    if (userDoc.exists() && userDoc.data().role === role) {
+      router.push('/dashboard');
+    } else {
+      await auth?.signOut();
+      toast({
+        variant: 'destructive',
+        title: 'Access Denied',
+        description: `You do not have ${role} permissions.`,
+      });
+    }
+  }
+
   async function onSubmit(values: z.infer<typeof formSchema>) {
     if (!auth) return;
     setIsLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, values.email, values.password);
-      router.push('/dashboard');
+      const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
+      await checkRoleAndRedirect(userCredential.user);
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -89,12 +111,25 @@ export function LoginClient() {
   }
 
   async function handleGoogleSignIn() {
-    if (!auth) return;
+    if (!auth || !firestore) return;
     setGoogleLoading(true);
     const provider = new GoogleAuthProvider();
     try {
-      await signInWithPopup(auth, provider);
-      // On successful sign-in, the useEffect hook will redirect.
+      const result = await signInWithPopup(auth, provider);
+      // On Google sign in, we can't pre-select a role, so we check if the user exists and has the correct role
+      const userDoc = await getDoc(doc(firestore, 'users', result.user.uid));
+      if (userDoc.exists()) {
+        await checkRoleAndRedirect(result.user);
+      } else {
+        // If it's a new user via Google, they need to sign up properly first
+        await auth?.signOut();
+        toast({
+            variant: "destructive",
+            title: "Account Not Found",
+            description: "Please sign up first to select a role.",
+        });
+        router.push('/signup');
+      }
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -122,7 +157,7 @@ export function LoginClient() {
             <KeyRound className="h-8 w-8 text-primary" />
           </div>
           <CardTitle className="font-headline text-2xl">
-            Welcome Back
+            {role === 'admin' ? 'Admin' : 'Tenant'} Login
           </CardTitle>
           <CardDescription>
             Enter your credentials to access your portal
@@ -170,8 +205,8 @@ export function LoginClient() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading && (
+              <Button type="submit" className="w-full" disabled={isLoading || isGoogleLoading}>
+                {(isLoading) && (
                   <Loader className="mr-2 h-4 w-4 animate-spin" />
                 )}
                 Sign In
@@ -192,7 +227,7 @@ export function LoginClient() {
             variant="outline"
             className="w-full"
             onClick={handleGoogleSignIn}
-            disabled={isGoogleLoading}
+            disabled={isGoogleLoading || isLoading}
           >
             {isGoogleLoading ? (
               <Loader className="mr-2 h-4 w-4 animate-spin" />
