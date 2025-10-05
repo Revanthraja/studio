@@ -1,5 +1,18 @@
 {
   "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Represents a user's profile, including their role.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "description": "The user's role.",
+          "enum": ["admin", "tenant"]
+        }
+      },
+      "required": ["role"]
+    },
     "Building": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Building",
@@ -23,12 +36,7 @@
           "description": "Reference to the Admin who manages this building. (Relationship: Admin 1:N Building)"
         }
       },
-      "required": [
-        "id",
-        "name",
-        "address",
-        "adminId"
-      ]
+      "required": ["id", "name", "address", "adminId"]
     },
     "Unit": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -69,12 +77,7 @@
           "description": "Indicates if the unit is currently available for rent."
         }
       },
-      "required": [
-        "id",
-        "buildingId",
-        "unitNumber",
-        "rentAmount"
-      ]
+      "required": ["id", "buildingId", "unitNumber", "rentAmount"]
     },
     "Tenant": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -270,28 +273,36 @@
           "format": "email"
         }
       },
-      "required": [
-        "id",
-        "firstName",
-        "lastName",
-        "email"
-      ]
+      "required": ["id", "firstName", "lastName", "email"]
     }
   },
   "auth": {
-    "providers": [
-      "password",
-      "anonymous"
-    ]
+    "providers": ["password", "google.com"]
   },
   "firestore": {
     "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/entities/UserProfile"
+          },
+          "description": "Stores user profile information, including their role.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "Unique identifier for the user, matching their Firebase Auth UID."
+            }
+          ]
+        }
+      },
       {
         "path": "/buildings/{buildingId}",
         "definition": {
           "entityName": "Building",
           "schema": {
-            "$ref": "#/backend/entities/Building"
+            "$ref": "#/entities/Building"
           },
           "description": "Stores building information, managed by admins.",
           "params": [
@@ -307,7 +318,7 @@
         "definition": {
           "entityName": "Unit",
           "schema": {
-            "$ref": "#/backend/entities/Unit"
+            "$ref": "#/entities/Unit"
           },
           "description": "Stores unit information within a building.",
           "params": [
@@ -323,18 +334,14 @@
         }
       },
       {
-        "path": "/users/{userId}/tenants/{tenantId}",
+        "path": "/tenants/{tenantId}",
         "definition": {
           "entityName": "Tenant",
           "schema": {
-            "$ref": "#/backend/entities/Tenant"
+            "$ref": "#/entities/Tenant"
           },
           "description": "Stores tenant information, accessible only by the tenant themselves.",
           "params": [
-            {
-              "name": "userId",
-              "description": "Unique identifier for the user (tenant)."
-            },
             {
               "name": "tenantId",
               "description": "Unique identifier for the tenant."
@@ -343,18 +350,14 @@
         }
       },
       {
-        "path": "/users/{userId}/leases/{leaseId}",
+        "path": "/leases/{leaseId}",
         "definition": {
           "entityName": "Lease",
           "schema": {
-            "$ref": "#/backend/entities/Lease"
+            "$ref": "#/entities/Lease"
           },
           "description": "Stores lease agreements for a tenant, accessible only by the tenant themselves.",
           "params": [
-            {
-              "name": "userId",
-              "description": "Unique identifier for the user (tenant)."
-            },
             {
               "name": "leaseId",
               "description": "Unique identifier for the lease."
@@ -363,18 +366,14 @@
         }
       },
       {
-        "path": "/users/{userId}/payments/{paymentId}",
+        "path": "/payments/{paymentId}",
         "definition": {
           "entityName": "Payment",
           "schema": {
-            "$ref": "#/backend/entities/Payment"
+            "$ref": "#/entities/Payment"
           },
           "description": "Stores payment history for a tenant, accessible only by the tenant themselves.",
           "params": [
-            {
-              "name": "userId",
-              "description": "Unique identifier for the user (tenant)."
-            },
             {
               "name": "paymentId",
               "description": "Unique identifier for the payment."
@@ -383,37 +382,17 @@
         }
       },
       {
-        "path": "/users/{userId}/maintenance_requests/{maintenanceRequestId}",
+        "path": "/maintenance_requests/{maintenanceRequestId}",
         "definition": {
           "entityName": "MaintenanceRequest",
           "schema": {
-            "$ref": "#/backend/entities/MaintenanceRequest"
+            "$ref": "#/entities/MaintenanceRequest"
           },
           "description": "Stores maintenance requests submitted by a tenant, accessible only by the tenant themselves.",
           "params": [
             {
-              "name": "userId",
-              "description": "Unique identifier for the user (tenant)."
-            },
-            {
               "name": "maintenanceRequestId",
               "description": "Unique identifier for the maintenance request."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/roles_admin/{userId}",
-        "definition": {
-          "entityName": "Admin",
-          "schema": {
-            "$ref": "#/backend/entities/Admin"
-          },
-          "description": "Indicates admin role based on document existence. Used for global admin privileges.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "Unique identifier for the admin user."
             }
           ]
         }
