@@ -1,0 +1,424 @@
+{
+  "entities": {
+    "Building": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Building",
+      "type": "object",
+      "description": "Represents a physical building with multiple units.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Building entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the building."
+        },
+        "address": {
+          "type": "string",
+          "description": "Physical address of the building."
+        },
+        "adminId": {
+          "type": "string",
+          "description": "Reference to the Admin who manages this building. (Relationship: Admin 1:N Building)"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "address",
+        "adminId"
+      ]
+    },
+    "Unit": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Unit",
+      "type": "object",
+      "description": "Represents a single rentable unit within a building.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Unit entity."
+        },
+        "buildingId": {
+          "type": "string",
+          "description": "Reference to the Building this unit belongs to. (Relationship: Building 1:N Unit)"
+        },
+        "unitNumber": {
+          "type": "string",
+          "description": "The unit number or identifier."
+        },
+        "rentAmount": {
+          "type": "number",
+          "description": "The monthly rent amount for this unit."
+        },
+        "squareFootage": {
+          "type": "number",
+          "description": "The square footage of the unit."
+        },
+        "numberOfBedrooms": {
+          "type": "number",
+          "description": "The number of bedrooms in the unit."
+        },
+        "numberOfBathrooms": {
+          "type": "number",
+          "description": "The number of bathrooms in the unit."
+        },
+        "isAvailable": {
+          "type": "boolean",
+          "description": "Indicates if the unit is currently available for rent."
+        }
+      },
+      "required": [
+        "id",
+        "buildingId",
+        "unitNumber",
+        "rentAmount"
+      ]
+    },
+    "Tenant": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Tenant",
+      "type": "object",
+      "description": "Represents a tenant who rents a unit.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Tenant entity."
+        },
+        "firstName": {
+          "type": "string",
+          "description": "First name of the tenant."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "Last name of the tenant."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the tenant.",
+          "format": "email"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Phone number of the tenant."
+        },
+        "unitId": {
+          "type": "string",
+          "description": "Reference to the Unit rented by this tenant. (Relationship: Unit 1:N Tenant)"
+        }
+      },
+      "required": [
+        "id",
+        "firstName",
+        "lastName",
+        "email",
+        "phone",
+        "unitId"
+      ]
+    },
+    "Lease": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Lease",
+      "type": "object",
+      "description": "Represents a lease agreement between a tenant and the management.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Lease entity."
+        },
+        "tenantId": {
+          "type": "string",
+          "description": "Reference to the Tenant associated with this lease. (Relationship: Tenant 1:N Lease)"
+        },
+        "unitId": {
+          "type": "string",
+          "description": "Reference to the Unit associated with this lease. (Relationship: Unit 1:N Lease)"
+        },
+        "startDate": {
+          "type": "string",
+          "description": "Start date of the lease agreement.",
+          "format": "date-time"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "End date of the lease agreement.",
+          "format": "date-time"
+        },
+        "rentAmount": {
+          "type": "number",
+          "description": "The monthly rent amount specified in the lease."
+        },
+        "securityDeposit": {
+          "type": "number",
+          "description": "The security deposit amount."
+        }
+      },
+      "required": [
+        "id",
+        "tenantId",
+        "unitId",
+        "startDate",
+        "endDate",
+        "rentAmount",
+        "securityDeposit"
+      ]
+    },
+    "Payment": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Payment",
+      "type": "object",
+      "description": "Represents a payment made by a tenant.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Payment entity."
+        },
+        "tenantId": {
+          "type": "string",
+          "description": "Reference to the Tenant who made the payment. (Relationship: Tenant 1:N Payment)"
+        },
+        "leaseId": {
+          "type": "string",
+          "description": "Reference to the Lease for which the payment was made. (Relationship: Lease 1:N Payment)"
+        },
+        "paymentDate": {
+          "type": "string",
+          "description": "Date when the payment was made.",
+          "format": "date-time"
+        },
+        "amount": {
+          "type": "number",
+          "description": "The amount of the payment."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "description": "The method of payment (e.g., credit card, cash, check)."
+        }
+      },
+      "required": [
+        "id",
+        "tenantId",
+        "leaseId",
+        "paymentDate",
+        "amount",
+        "paymentMethod"
+      ]
+    },
+    "MaintenanceRequest": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "MaintenanceRequest",
+      "type": "object",
+      "description": "Represents a maintenance request submitted by a tenant.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the MaintenanceRequest entity."
+        },
+        "tenantId": {
+          "type": "string",
+          "description": "Reference to the Tenant who submitted the request. (Relationship: Tenant 1:N MaintenanceRequest)"
+        },
+        "unitId": {
+          "type": "string",
+          "description": "Reference to the Unit for which the request was submitted. (Relationship: Unit 1:N MaintenanceRequest)"
+        },
+        "submissionDate": {
+          "type": "string",
+          "description": "Date when the request was submitted.",
+          "format": "date-time"
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the maintenance issue."
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the request (e.g., open, in progress, completed)."
+        }
+      },
+      "required": [
+        "id",
+        "tenantId",
+        "unitId",
+        "submissionDate",
+        "description",
+        "status"
+      ]
+    },
+    "Admin": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Admin",
+      "type": "object",
+      "description": "Represents an administrator user with full access.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Admin entity."
+        },
+        "firstName": {
+          "type": "string",
+          "description": "First name of the administrator."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "Last name of the administrator."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the administrator.",
+          "format": "email"
+        }
+      },
+      "required": [
+        "id",
+        "firstName",
+        "lastName",
+        "email"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/buildings/{buildingId}",
+        "definition": {
+          "entityName": "Building",
+          "schema": {
+            "$ref": "#/backend/entities/Building"
+          },
+          "description": "Stores building information, managed by admins.",
+          "params": [
+            {
+              "name": "buildingId",
+              "description": "Unique identifier for the building."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/buildings/{buildingId}/units/{unitId}",
+        "definition": {
+          "entityName": "Unit",
+          "schema": {
+            "$ref": "#/backend/entities/Unit"
+          },
+          "description": "Stores unit information within a building.",
+          "params": [
+            {
+              "name": "buildingId",
+              "description": "Unique identifier for the building."
+            },
+            {
+              "name": "unitId",
+              "description": "Unique identifier for the unit."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/tenants/{tenantId}",
+        "definition": {
+          "entityName": "Tenant",
+          "schema": {
+            "$ref": "#/backend/entities/Tenant"
+          },
+          "description": "Stores tenant information, accessible only by the tenant themselves.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "Unique identifier for the user (tenant)."
+            },
+            {
+              "name": "tenantId",
+              "description": "Unique identifier for the tenant."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/leases/{leaseId}",
+        "definition": {
+          "entityName": "Lease",
+          "schema": {
+            "$ref": "#/backend/entities/Lease"
+          },
+          "description": "Stores lease agreements for a tenant, accessible only by the tenant themselves.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "Unique identifier for the user (tenant)."
+            },
+            {
+              "name": "leaseId",
+              "description": "Unique identifier for the lease."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/payments/{paymentId}",
+        "definition": {
+          "entityName": "Payment",
+          "schema": {
+            "$ref": "#/backend/entities/Payment"
+          },
+          "description": "Stores payment history for a tenant, accessible only by the tenant themselves.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "Unique identifier for the user (tenant)."
+            },
+            {
+              "name": "paymentId",
+              "description": "Unique identifier for the payment."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/maintenance_requests/{maintenanceRequestId}",
+        "definition": {
+          "entityName": "MaintenanceRequest",
+          "schema": {
+            "$ref": "#/backend/entities/MaintenanceRequest"
+          },
+          "description": "Stores maintenance requests submitted by a tenant, accessible only by the tenant themselves.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "Unique identifier for the user (tenant)."
+            },
+            {
+              "name": "maintenanceRequestId",
+              "description": "Unique identifier for the maintenance request."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_admin/{userId}",
+        "definition": {
+          "entityName": "Admin",
+          "schema": {
+            "$ref": "#/backend/entities/Admin"
+          },
+          "description": "Indicates admin role based on document existence. Used for global admin privileges.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "Unique identifier for the admin user."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to manage rental properties with separate access control for administrators and tenants. It leverages path-based ownership for user-specific data and a dedicated collection for global admin roles to streamline security rules and ensure data isolation. Authorization independence is achieved through denormalization where necessary.\n\nSpecifically, the `Buildings` collection is managed by admins, while tenant-related data (Leases, Payments, MaintenanceRequests) are structured under their respective user IDs to ensure only they can access it. The admin role is managed via the `/roles_admin/{uid}` collection.  This structure facilitates simple security rules based on `request.auth.uid` and avoids complex `get()` calls for authorization, promoting efficiency and security. All collections are structurally segregated to enforce homogeneous security posture.\n\nTo support required QAPs, the design utilizes structural segregation by storing admin-specific data separately from tenant-specific data. This ensures that listing operations can be performed securely without exposing sensitive information to unauthorized users. Admin role is managed globally to simplify access to admin data."
+  }
+}

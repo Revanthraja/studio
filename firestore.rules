@@ -1,0 +1,167 @@
+/**
+ * @file Firebase Security Rules for Rental Property Management
+ *
+ * @description This ruleset enforces a role-based access control system with distinct privileges for administrators and tenants.
+ * Tenants have exclusive access to their own data (leases, payments, maintenance requests), while administrators manage building and unit information.
+ *
+ * @dataStructure
+ * - `/buildings/{buildingId}`: Stores building information, managed by admins.
+ * - `/buildings/{buildingId}/units/{unitId}`: Stores unit information within a building, managed by admins.
+ * - `/users/{userId}/tenants/{tenantId}`: Stores tenant information, accessible only by the tenant themselves.
+ * - `/users/{userId}/leases/{leaseId}`: Stores lease agreements for a tenant, accessible only by the tenant themselves.
+ * - `/users/{userId}/payments/{paymentId}`: Stores payment history for a tenant, accessible only by the tenant themselves.
+ * - `/users/{userId}/maintenance_requests/{maintenanceRequestId}`: Stores maintenance requests submitted by a tenant, accessible only by the tenant themselves.
+ * - `/roles_admin/{userId}`: Indicates admin role based on document existence.
+ *
+ * @keySecurityDecisions
+ * - Strict user-ownership model for tenant data, enforced through path-based rules.
+ * - Administrators are granted full access to building and unit data.
+ * - Listing of user documents is allowed only for the owner.
+ * - Explicit denial of unauthorized access to all data.
+ *
+ * @denormalizationForAuthorization
+ * - Admin role is determined by the presence of a document in the `/roles_admin/{userId}` collection, avoiding the need for complex queries.
+ *
+ * @structuralSegregation
+ * - Tenant-specific data is stored under `/users/{userId}` subcollections, ensuring complete isolation from other tenants' data.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Checks if the user is signed in.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * @description Checks if the user is the owner of the document (userId matches request.auth.uid).
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * @description Checks if the user is an existing owner of the document.
+     */
+    function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * @description Checks if the user is an admin (document exists in /roles_admin/{userId}).
+     */
+    function isAdmin() {
+      return exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+    }
+
+    /**
+     * @description Rules for the /buildings/{buildingId} collection.
+     * @path /buildings/{buildingId}
+     * @allow (create) Admin can create a building.
+     * @deny (create) Tenant cannot create a building.
+     * @allow (get) Anyone can read a building.
+     * @deny (update) Tenant cannot update a building.
+     * @principle Role-based access control, admin privilege.
+     */
+    match /buildings/{buildingId} {
+      allow get, list: if true;
+      allow create: if isAdmin();
+      allow update, delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Rules for the /buildings/{buildingId}/units/{unitId} collection.
+     * @path /buildings/{buildingId}/units/{unitId}
+     * @allow (create) Admin can create a unit.
+     * @deny (create) Tenant cannot create a unit.
+     * @allow (get) Anyone can read a unit.
+     * @deny (update) Tenant cannot update a unit.
+     * @principle Role-based access control, admin privilege.
+     */
+    match /buildings/{buildingId}/units/{unitId} {
+      allow get, list: if true;
+      allow create: if isAdmin();
+      allow update, delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Rules for the /users/{userId}/tenants/{tenantId} collection.
+     * @path /users/{userId}/tenants/{tenantId}
+     * @allow (create) User can create their own tenant profile.
+     * @deny (create) User cannot create a tenant profile for another user.
+     * @allow (get) User can read their own tenant profile.
+     * @deny (update) User cannot update another user's tenant profile.
+     * @principle User-ownership model, path-based authorization.
+     */
+    match /users/{userId}/tenants/{tenantId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.id == tenantId;
+      allow update, delete: if isExistingOwner(userId) && resource.data.id == tenantId;
+    }
+
+    /**
+     * @description Rules for the /users/{userId}/leases/{leaseId} collection.
+     * @path /users/{userId}/leases/{leaseId}
+     * @allow (create) User can create their own lease.
+     * @deny (create) User cannot create a lease for another user.
+     * @allow (get) User can read their own lease.
+     * @deny (update) User cannot update another user's lease.
+     * @principle User-ownership model, path-based authorization.
+     */
+    match /users/{userId}/leases/{leaseId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.id == leaseId;
+      allow update, delete: if isExistingOwner(userId) && resource.data.id == leaseId;
+    }
+
+    /**
+     * @description Rules for the /users/{userId}/payments/{paymentId} collection.
+     * @path /users/{userId}/payments/{paymentId}
+     * @allow (create) User can create their own payment record.
+     * @deny (create) User cannot create a payment record for another user.
+     * @allow (get) User can read their own payment record.
+     * @deny (update) User cannot update another user's payment record.
+     * @principle User-ownership model, path-based authorization.
+     */
+    match /users/{userId}/payments/{paymentId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.id == paymentId;
+      allow update, delete: if isExistingOwner(userId) && resource.data.id == paymentId;
+    }
+
+    /**
+     * @description Rules for the /users/{userId}/maintenance_requests/{maintenanceRequestId} collection.
+     * @path /users/{userId}/maintenance_requests/{maintenanceRequestId}
+     * @allow (create) User can create their own maintenance request.
+     * @deny (create) User cannot create a maintenance request for another user.
+     * @allow (get) User can read their own maintenance request.
+     * @deny (update) User cannot update another user's maintenance request.
+     * @principle User-ownership model, path-based authorization.
+     */
+    match /users/{userId}/maintenance_requests/{maintenanceRequestId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.id == maintenanceRequestId;
+      allow update, delete: if isExistingOwner(userId) && resource.data.id == maintenanceRequestId;
+    }
+
+    /**
+     * @description Rules for the /roles_admin/{userId} collection.
+     * @path /roles_admin/{userId}
+     * @allow (create) Only a privileged process can create admin roles.  Typically this would be done via the Firebase Admin SDK.
+     * @deny (create) Regular users cannot create admin roles.
+     * @allow (get) Any signed-in user can check for admin role existence.
+     * @deny (update) No updates allowed through security rules.  Admin roles should be managed via the Admin SDK.
+     * @principle Role-based access control, admin privilege.
+     */
+    match /roles_admin/{userId} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if false; // Admin role should only be created server-side.
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}
