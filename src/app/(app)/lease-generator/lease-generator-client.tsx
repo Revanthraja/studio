@@ -104,45 +104,47 @@ export function LeaseGeneratorClient() {
 
   return (
     <div className="grid md:grid-cols-2 gap-8">
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-          <FormField
-            control={form.control}
-            name="template"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Lease Template</FormLabel>
-                <FormControl>
-                  <Textarea placeholder="Enter your lease template here..." {...field} rows={10}/>
-                </FormControl>
-                <FormDescription>
-                  Use placeholders like {`{{tenantName}}`} for dynamic values.
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <div className="grid sm:grid-cols-2 gap-4">
-            <FormField control={form.control} name="tenantName" render={({ field }) => ( <FormItem><FormLabel>Tenant Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
-            <FormField control={form.control} name="propertyName" render={({ field }) => ( <FormItem><FormLabel>Property Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
-          </div>
-          <FormField control={form.control} name="propertyAddress" render={({ field }) => ( <FormItem><FormLabel>Property Address</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
-          <div className="grid sm:grid-cols-2 gap-4">
-            <FormField control={form.control} name="leaseStartDate" render={({ field }) => ( <FormItem><FormLabel>Lease Start Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem> )} />
-            <FormField control={form.control} name="leaseEndDate" render={({ field }) => ( <FormItem><FormLabel>Lease End Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem> )} />
-          </div>
-          <div className="grid sm:grid-cols-3 gap-4">
-            <FormField control={form.control} name="rentAmount" render={({ field }) => ( <FormItem><FormLabel>Rent Amount</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem> )} />
-            <FormField control={form.control} name="securityDepositAmount" render={({ field }) => ( <FormItem><FormLabel>Security Deposit</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem> )} />
-            <FormField control={form.control} name="lateFeeAmount" render={({ field }) => ( <FormItem><FormLabel>Late Fee</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem> )} />
-          </div>
-          <FormField control={form.control} name="localRegulations" render={({ field }) => ( <FormItem><FormLabel>Local Regulations</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
-          <Button type="submit" disabled={isLoading}>
-            {isLoading && <Loader className="mr-2 h-4 w-4 animate-spin" />}
-            Generate Lease
-          </Button>
-        </form>
-      </Form>
+      <div>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <FormField
+              control={form.control}
+              name="template"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Lease Template</FormLabel>
+                  <FormControl>
+                    <Textarea placeholder="Enter your lease template here..." {...field} rows={10}/>
+                  </FormControl>
+                  <FormDescription>
+                    Use placeholders like {`{{tenantName}}`} for dynamic values.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <div className="grid sm:grid-cols-2 gap-4">
+              <FormField control={form.control} name="tenantName" render={({ field }) => ( <FormItem><FormLabel>Tenant Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
+              <FormField control={form.control} name="propertyName" render={({ field }) => ( <FormItem><FormLabel>Property Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
+            </div>
+            <FormField control={form.control} name="propertyAddress" render={({ field }) => ( <FormItem><FormLabel>Property Address</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
+            <div className="grid sm:grid-cols-2 gap-4">
+              <FormField control={form.control} name="leaseStartDate" render={({ field }) => ( <FormItem><FormLabel>Lease Start Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem> )} />
+              <FormField control={form.control} name="leaseEndDate" render={({ field }) => ( <FormItem><FormLabel>Lease End Date</FormLabel><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem> )} />
+            </div>
+            <div className="grid sm:grid-cols-3 gap-4">
+              <FormField control={form.control} name="rentAmount" render={({ field }) => ( <FormItem><FormLabel>Rent Amount</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem> )} />
+              <FormField control={form.control} name="securityDepositAmount" render={({ field }) => ( <FormItem><FormLabel>Security Deposit</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem> )} />
+              <FormField control={form.control} name="lateFeeAmount" render={({ field }) => ( <FormItem><FormLabel>Late Fee</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem> )} />
+            </div>
+            <FormField control={form.control} name="localRegulations" render={({ field }) => ( <FormItem><FormLabel>Local Regulations</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem> )} />
+            <Button type="submit" disabled={isLoading}>
+              {isLoading && <Loader className="mr-2 h-4 w-4 animate-spin" />}
+              Generate Lease
+            </Button>
+          </form>
+        </Form>
+      </div>
       <div className="space-y-4">
         <h3 className="text-lg font-semibold">Generated Lease Agreement</h3>
         <Card className="h-full min-h-[500px]">
