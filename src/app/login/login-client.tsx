@@ -63,7 +63,8 @@ export function LoginClient({ role }: LoginClientProps) {
 
   useEffect(() => {
     if (!isUserLoading && user) {
-      router.push('/dashboard');
+      // Don't redirect immediately. Check the role first.
+      checkRoleAndRedirect(user);
     }
   }, [user, isUserLoading, router]);
 
@@ -76,17 +77,26 @@ export function LoginClient({ role }: LoginClientProps) {
   });
 
   const checkRoleAndRedirect = async (user: User) => {
-    if (!firestore) return;
-    const userDoc = await getDoc(doc(firestore, 'users', user.uid));
-    if (userDoc.exists() && userDoc.data().role === role) {
-      router.push('/dashboard');
-    } else {
-      await auth?.signOut();
-      toast({
-        variant: 'destructive',
-        title: 'Access Denied',
-        description: `You do not have ${role} permissions.`,
-      });
+    if (!firestore || !auth) return;
+    try {
+      const userDoc = await getDoc(doc(firestore, 'users', user.uid));
+      if (userDoc.exists() && userDoc.data().role === role) {
+        router.push('/dashboard');
+      } else {
+        await auth.signOut();
+        toast({
+          variant: 'destructive',
+          title: 'Access Denied',
+          description: `You do not have the required '${role}' permissions.`,
+        });
+      }
+    } catch (error) {
+        await auth.signOut();
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Could not verify user role.',
+        });
     }
   }
 
@@ -116,26 +126,16 @@ export function LoginClient({ role }: LoginClientProps) {
     const provider = new GoogleAuthProvider();
     try {
       const result = await signInWithPopup(auth, provider);
-      // On Google sign in, we can't pre-select a role, so we check if the user exists and has the correct role
-      const userDoc = await getDoc(doc(firestore, 'users', result.user.uid));
-      if (userDoc.exists()) {
-        await checkRoleAndRedirect(result.user);
-      } else {
-        // If it's a new user via Google, they need to sign up properly first
-        await auth?.signOut();
-        toast({
-            variant: "destructive",
-            title: "Account Not Found",
-            description: "Please sign up first to select a role.",
-        });
-        router.push('/signup');
-      }
+      await checkRoleAndRedirect(result.user);
     } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Google Sign-In Failed',
-        description: error.message,
-      });
+      // Don't show toast for user closing popup
+      if (error.code !== 'auth/popup-closed-by-user') {
+          toast({
+              variant: 'destructive',
+              title: 'Google Sign-In Failed',
+              description: error.message,
+          });
+      }
     } finally {
       setGoogleLoading(false);
     }
